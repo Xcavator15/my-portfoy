@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hızlı Yapay Zeka</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #121212; color: white; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .chat-kutusu { width: 450px; background: #1e1e1e; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden; }
+        .baslik { background: #2c2c2c; padding: 15px; text-align: center; font-weight: bold; font-size: 18px; border-bottom: 1px solid #333; }
+        .mesajlar { height: 400px; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .mesaj { padding: 10px 14px; border-radius: 8px; max-width: 80%; line-height: 1.4; }
+        .kullanici { background: #007bff; align-self: flex-end; }
+        .bot { background: #333; align-self: flex-start; white-space: pre-wrap; }
+        .giris-alani { display: flex; border-top: 1px solid #333; }
+        input { flex: 1; padding: 15px; border: none; background: #252525; color: white; outline: none; font-size: 15px; }
+        button { padding: 15px 20px; border: none; background: #007bff; color: white; font-weight: bold; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+
+<div class="chat-kutusu">
+    <div class="baslik">⚡ Hızlı Yapay Zeka Asistanım</div>
+    <div class="mesajlar" id="mesajAlani">
+        <div class="mesaj bot">Merhaba! Artık çok daha hızlı cevap veriyorum.</div>
+    </div>
+    <div class="giris-alani">
+        <input type="text" id="soruInput" placeholder="Bir soru sor..." onkeypress="if(event.key === 'Enter') mesajGonder()">
+        <button onclick="mesajGonder()">Gönder</button>
+    </div>
+</div>
+
+<script>
+    async function mesajGonder() {
+        const input = document.getElementById("soruInput");
+        const mesajAlani = document.getElementById("mesajAlani");
+        const soru = input.value.trim();
+
+        if (!soru) return;
+
+        mesajAlani.innerHTML += `<div class="mesaj kullanici">${soru}</div>`;
+        input.value = "";
+        mesajAlani.scrollTop = mesajAlani.scrollHeight;
+
+        const botMesajDiv = document.createElement("div");
+        botMesajDiv.className = "mesaj bot";
+        botMesajDiv.innerText = "▍";
+        mesajAlani.appendChild(botMesajDiv);
+        mesajAlani.scrollTop = mesajAlani.scrollHeight;
+
+        // Akış (Streaming) olarak cevabı oku
+        const response = await fetch("/sor", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ mesaj: soru })
+        });
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        botMesajDiv.innerText = "";
+
+        while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            botMesajDiv.innerText += decoder.decode(value, { stream: true });
+            mesajAlani.scrollTop = mesajAlani.scrollHeight;
+        }
+    }
+</script>
+
+</body>
+</html>

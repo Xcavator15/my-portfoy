@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kağan Efe | Genç Yazılımcı Portföyü</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-main); line-height: 1.6; }
+        
+        header {
+            text-align: center;
+            padding: 60px 20px;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border-bottom: 1px solid #334155;
+        }
+        .badge {
+            background-color: rgba(56, 189, 248, 0.1);
+            color: var(--accent);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            display: inline-block;
+            margin-bottom: 15px;
+        }
+        header h1 { font-size: 2.8rem; margin-bottom: 10px; }
+        header h1 span { color: var(--accent); }
+        header p { color: var(--text-muted); max-width: 600px; margin: 0 auto 25px; font-size: 1.1rem; }
+        
+        .skills { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        .skill-tag { background-color: #334155; padding: 5px 14px; border-radius: 8px; font-size: 0.85rem; color: #e2e8f0; }
+
+        .container { max-width: 1100px; margin: 50px auto; padding: 0 20px; }
+        .section-title { font-size: 1.8rem; margin-bottom: 30px; text-align: center; }
+        
+        .projects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+        }
+
+        /* Tıklanabilir Kart Stili */
+        .project-card {
+            background-color: var(--card-bg);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 25px;
+            text-decoration: none;
+            color: inherit;
+            transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+        .project-card:hover {
+            transform: translateY(-6px);
+            border-color: var(--accent);
+            box-shadow: 0 10px 25px -5px rgba(56, 189, 248, 0.2);
+        }
+        .project-icon { font-size: 2.2rem; margin-bottom: 15px; }
+        .project-card h3 { font-size: 1.3rem; margin-bottom: 10px; color: var(--text-main); }
+        .project-card p { color: var(--text-muted); font-size: 0.95rem; margin-bottom: 20px; }
+        
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #334155;
+        }
+        .tech-stack { display: flex; gap: 6px; flex-wrap: wrap; }
+        .tech {
+            font-size: 0.75rem;
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent);
+            padding: 3px 8px;
+            border-radius: 4px;
+        }
+        .launch-btn {
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: var(--accent);
+            white-space: nowrap;
+        }
+
+        footer {
+            text-align: center;
+            padding: 30px;
+            color: var(--text-muted);
+            border-top: 1px solid #334155;
+            margin-top: 60px;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="badge">6. Sınıf Öğrencisi & Genç Geliştirici</div>
+        <h1>Merhaba, Ben <span>Kağan Efe</span> 👋</h1>
+        <p>11 yaşındayım ve kod yazmayı çok seviyorum. Aşağıdaki kartlara tıklayarak geliştirdiğim oyunları ve yapay zeka uygulamalarını hemen deneyebilirsin!</p>
+        <div class="skills">
+            <span class="skill-tag">🐍 Python</span>
+            <span class="skill-tag">🌐 Flask</span>
+            <span class="skill-tag">🤖 Yapay Zeka (Gemini API)</span>
+            <span class="skill-tag">🎙️ Ses Tanıma</span>
+            <span class="skill-tag">💻 HTML / CSS / JS</span>
+        </div>
+    </header>
+
+    <div class="container">
+        <h2 class="section-title">🚀 Projelerim (Oynamak İçin Tıkla!)</h2>
+        <div class="projects-grid">
+
+            <!-- Proje 1: J.A.R.V.İ.S -->
+            <a href="/jarvis" class="project-card">
+                <div>
+                    <div class="project-icon">🎙️</div>
+                    <h3>J.A.R.V.İ.S Sesli Asistan</h3>
+                    <p>Sesli komutlarla bilgisayarı kontrol edebilen, uygulama açabilen ve seninle konuşabilen akıllı asistan.</p>
+                </div>
+                <div class="card-footer">
+                    <div class="tech-stack">
+                        <span class="tech">Python</span>
+                        <span class="tech">Ses Tanıma</span>
+                    </div>
+                    <span class="launch-btn">Aç ➔</span>
+                </div>
+            </a>
+
+            <!-- Proje 2: Hızlı Yapay Zeka -->
+            <a href="/yapay-zeka" class="project-card">
+                <div>
+                    <div class="project-icon">⚡</div>
+                    <h3>Hızlı Yapay Zeka Asistanı</h3>
+                    <p>Google Gemini API kullanarak sorulan sorulara anında cevap üreten web tabanlı yapay zeka sohbet robotu.</p>
+                </div>
+                <div class="card-footer">
+                    <div class="tech-stack">
+                        <span class="tech">Gemini API</span>
+                        <span class="tech">Flask</span>
+                    </div>
+                    <span class="launch-btn">Aç ➔</span>
+                </div>
+            </a>
+
+            <!-- Proje 3: Pro Stadyum Futbolu -->
+            <a href="/futbol" class="project-card">
+                <div>
+                    <div class="project-icon">⚽</div>
+                    <h3>Pro Stadyum Futbolu</h3>
+                    <p>İki kişilik veya bilgisayara karşı oynanabilen; falsolu şut, panenka ve kayma hareketleri olan futbol oyunu.</p>
+                </div>
+                <div class="card-footer">
+                    <div class="tech-stack">
+                        <span class="tech">HTML5</span>
+                        <span class="tech">JavaScript</span>
+                    </div>
+                    <span class="launch-btn">Oyna ➔</span>
+                </div>
+            </a>
+
+            <!-- Proje 4: Mini Voxel Minecraft -->
+            <a href="/minecraft" class="project-card">
+                <div>
+                    <div class="project-icon">🧱</div>
+                    <h3>Mini Voxel Minecraft</h3>
+                    <p>Farklı bloklar koyup kırabildiğimiz, envanter ve zırh sistemi bulunan 3D blok inşa oyunu.</p>
+                </div>
+                <div class="card-footer">
+                    <div class="tech-stack">
+                        <span class="tech">WebGL / JS</span>
+                        <span class="tech">3D Oyun</span>
+                    </div>
+                    <span class="launch-btn">Oyna ➔</span>
+                </div>
+            </a>
+
+            <!-- Proje 5: Süper Kantinci -->
+            <a href="/kantinci" class="project-card">
+                <div>
+                    <div class="project-icon">🍔</div>
+                    <h3>Süper Kantinci</h3>
+                    <p>Okul kantini simülasyonu. Ürün fiyatlarını listeleyen ve kullanıcı adıyla sipariş alan web uygulaması.</p>
+                </div>
+                <div class="card-footer">
+                    <div class="tech-stack">
+                        <span class="tech">Python</span>
+                        <span class="tech">Flask</span>
+                    </div>
+                    <span class="launch-btn">Aç ➔</span>
+                </div>
+            </a>
+
+            <!-- Proje 6: Sayı Tuşlu Web Piyano -->
+            <a href="/piyano" class="project-card">
+                <div>
+                    <div class="project-icon">🎹</div>
+                    <h3>Sayı Tuşlu Web Piyano</h3>
+                    <p>Klavye tuşlarıyla çalınabilen; piyano, gitar, ksilofon ve 8-Bit ses tınılarına sahip müzik stüdyosu.</p>
+                </div>
+                <div class="card-footer">
+                    <div class="tech-stack">
+                        <span class="tech">Web Audio</span>
+                        <span class="tech">JS</span>
+                    </div>
+                    <span class="launch-btn">Çal ➔</span>
+                </div>
+            </a>
+
+        </div>
+    </div>
+
+    <footer>
+        <p>© 2026 Kağan Efe tarafından kodlandı. Tüm hakları saklıdır.</p>
+    </footer>
+
+</body>
+</html>

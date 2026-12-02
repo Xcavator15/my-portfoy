@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Voxel Minecraft</title>
+    <style>
+
+        #hud-armor {
+            position: fixed; top: 15px; left: 15px;
+            background: rgba(0,0,0,0.55); color: #fff; padding: 10px 14px;
+            border-radius: 8px; font-size: 13px; z-index: 10; line-height: 1.5;
+        }
+        #inventory-modal {
+            display: none; position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: #2b2b2b; border: 4px solid #777; border-radius: 10px;
+            padding: 18px; z-index: 25; color: white; width: 620px; max-width: 92vw;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+        }
+        #inventory-modal h2 { margin: 0 0 12px 0; font-size: 18px; border-bottom: 1px solid #555; padding-bottom: 6px; }
+        .inv-layout { display: flex; gap: 20px; }
+        .armor-panel { width: 140px; display: flex; flex-direction: column; gap: 8px; background: #1f1f1f; padding: 10px; border-radius: 6px; }
+        .armor-slot {
+            height: 44px; border: 2px dashed #666; border-radius: 4px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 11px; color: #aaa; text-align: center; cursor: pointer;
+        }
+        .armor-slot.equipped { border-style: solid; border-color: #4fc3f7; color: #fff; font-weight: bold; }
+        .items-grid {
+            flex: 1; display: grid; grid-template-columns: repeat(6, 1fr);
+            gap: 6px; max-height: 320px; overflow-y: auto; padding-right: 4px;
+        }
+        .inv-item {
+            height: 50px; border: 2px solid #555; border-radius: 4px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 10px; font-weight: bold; text-align: center;
+            text-shadow: 1px 1px #000; cursor: pointer; padding: 2px;
+        }
+        .inv-item:hover { border-color: #fff; }
+        #toast {
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.75); color: #ffeb3b; padding: 8px 16px;
+            border-radius: 6px; font-size: 14px; font-weight: bold;
+            opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 20;
+        }
+
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; }
+        #crosshair {
+            position: fixed; top: 50%; left: 50%;
+            width: 16px; height: 16px;
+            margin-top: -8px; margin-left: -8px;
+            pointer-events: none; z-index: 10;
+        }
+        #crosshair::before, #crosshair::after {
+            content: ''; position: absolute; background: rgba(255, 255, 255, 0.85);
+        }
+        #crosshair::before { top: 7px; left: 0; width: 16px; height: 2px; }
+        #crosshair::after { top: 0; left: 7px; width: 2px; height: 16px; }
+        #instructions {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.75); color: white;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 20; cursor: pointer; text-align: center;
+        }
+        #instructions h1 { margin-bottom: 10px; font-size: 36px; text-shadow: 2px 2px #000; }
+        #instructions p { margin: 5px 0; font-size: 16px; color: #ddd; }
+        #hotbar {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 8px; background: rgba(0, 0, 0, 0.5);
+            padding: 8px; border-radius: 8px; z-index: 10;
+        }
+        .slot {
+            width: 48px; height: 48px; border: 3px solid #555; border-radius: 4px;
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: bold; font-size: 12px; text-shadow: 1px 1px #000;
+            background-size: cover; image-rendering: pixelated;
+        }
+        .slot.active { border-color: #fff; transform: scale(1.1); }
+    </style>
+</head>
+<body>
+    <div id="crosshair"></div>
+    <div id="instructions">
+        <h1>MİNİ VOXEL OYUNU</h1>
+        <p><strong>Başlamak için ekrana tıkla</strong></p>
+        <p>Hareket: <b>W A S D</b> | Zıplama: <b>Boşluk (Space)</b></p>
+        <p>Blok Kır: <b>Sol Tık</b> | Blok Koy: <b>Sağ Tık</b></p>
+        <p>Blok Seç: <b>1 - 5 Tuşları</b> veya <b>Fare Tekerleği</b></p>
+    </div>
+    <div id="hotbar">
+        <div class="slot active" data-type="grass" style="background-color:#4caf50;">1:Çim</div>
+        <div class="slot" data-type="dirt" style="background-color:#795548;">2:Toprak</div>
+        <div class="slot" data-type="stone" style="background-color:#9e9e9e;">3:Taş</div>
+        <div class="slot" data-type="wood" style="background-color:#8d6e63;">4:Odun</div>
+        <div class="slot" data-type="leaves" style="background-color:#2e7d32;">5:Yaprak</div>
+    </div>
+
+    <div id="toast"></div>
+    <div id="hud-armor">
+        <b>Zırh Puanı:</b> <span id="armor-points">0</span> / 20<br>
+        <span style="font-size:11px; color:#ccc;">Envanter & Zırh: <b>E</b> | Etkileşim: <b>F</b></span>
+    </div>
+
+    <div id="inventory-modal">
+        <h2>Envanter (Seçmek için tıkla - Kapatmak için E)</h2>
+        <div class="inv-layout">
+            <div class="armor-panel">
+                <div style="font-size:12px; font-weight:bold; text-align:center;">Zırh Yuvaları</div>
+                <div class="armor-slot" id="slot-helmet" onclick="unequipArmor('helmet')">Kask Boş</div>
+                <div class="armor-slot" id="slot-chestplate" onclick="unequipArmor('chestplate')">Göğüslük Boş</div>
+                <div class="armor-slot" id="slot-leggings" onclick="unequipArmor('leggings')">Pantolon Boş</div>
+                <div class="armor-slot" id="slot-boots" onclick="unequipArmor('boots')">Bot Boş</div>
+            </div>
+            <div class="items-grid" id="items-grid"></div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        // Yeni Doku Desenleri (createTex içine eklenen koşullar)
+        /*
+                    } else if (pattern === 'log') {
+                        if (x % 3 === 0) delta -= 0.14;
+                    } else if (pattern === 'door') {
+                        if (x === 0 || x === 15 || y === 0 || y === 15 || x === 7 || x === 8) delta -= 0.2;
+                        if (x > 2 && x < 6 && y > 2 && y < 6) { ctx.clearRect(x, y, 1, 1); continue; }
+                        if (x > 9 && x < 13 && y > 2 && y < 6) { ctx.clearRect(x, y, 1, 1); continue; }
+                    } else if (pattern === 'flower_red' || pattern === 'flower_yellow') {
+                        const isStem = (x === 7 || x === 8) && y >= 7;
+                        const isPetal = Math.hypot(x - 7.5, y - 5) < 3.5;
+                        if (!isStem && !isPetal) continue;
+                        ctx.fillStyle = isStem ? '#2e7d32' : (pattern === 'flower_red' ? '#e53935' : '#fdd835');
+                        ctx.fillRect(x, y, 1, 1);
+                        continue;
+                    } else if (pattern === 'tallgrass') {
+                        if ((x % 3 === 1 && y > 4) || (x % 4 === 2 && y > 2)) {
+                            ctx.fillStyle = '#43a047';
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                        continue;
+                    } else if (pattern === 'seeds') {
+                        if (y >= 12 && x % 2 === 1) {
+                            ctx.fillStyle = '#7cb342';
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                        continue;
+                    } else if (pattern === 'wheat_mid') {
+                        if (y >= 7 && x % 2 === 1) {
+                            ctx.fillStyle = '#9ccc65';
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                        continue;
+                    } else if (pattern === 'wheat_ripe') {
+                        if (y >= 2 && x % 2 === 1) {
+                            ctx.fillStyle = y < 6 ? '#fbc02d' : '#d4e157';
+                            ctx.fillRect(x, y, 1, 1);
+                        }
+                        continue;
+                    } else if (pattern === 'farmland') {
+                        if (y % 4 === 0) delta -= 0.22;
+                    }
+        */
+
+        // Eklenen Tüm Yeni Eşya, Odun, Tahta, Kapı, Plaka, Düğme, Bitki ve Zırh Tanımları
+        const NEW_ITEM_DEFS = {
+            farmland: { name: 'Tarla Toprağı', color: '#4e342e', shape: 'cube', solid: true, pattern: 'farmland' },
+            oak_log: { name: 'Meşe Odunu', color: '#6d4c41', shape: 'cube', solid: true, pattern: 'log' },
+            birch_log: { name: 'Huş Odunu', color: '#e0e0e0', shape: 'cube', solid: true, pattern: 'log' },
+            spruce_log: { name: 'Ladin Odunu', color: '#3e2723', shape: 'cube', solid: true, pattern: 'log' },
+            jungle_log: { name: 'Orman Odunu', color: '#5d4037', shape: 'cube', solid: true, pattern: 'log' },
+
+            oak_plank: { name: 'Meşe Tahtası', color: '#c89d66', shape: 'cube', solid: true, pattern: 'plank' },
+            birch_plank: { name: 'Huş Tahtası', color: '#f3e5ab', shape: 'cube', solid: true, pattern: 'plank' },
+            spruce_plank: { name: 'Ladin Tahtası', color: '#795548', shape: 'cube', solid: true, pattern: 'plank' },
+            jungle_plank: { name: 'Orman Tahtası', color: '#b87a56', shape: 'cube', solid: true, pattern: 'plank' },
+
+            oak_door: { name: 'Meşe Kapı', color: '#b58952', shape: 'door', solid: true, pattern: 'door' },
+            iron_door: { name: 'Demir Kapı', color: '#cfd8dc', shape: 'door', solid: true, pattern: 'door' },
+
+            oak_plate: { name: 'Tahta Plaka', color: '#c89d66', shape: 'plate', solid: false },
+            stone_plate: { name: 'Taş Plaka', color: '#9e9e9e', shape: 'plate', solid: false },
+
+            oak_button: { name: 'Tahta Düğme', color: '#c89d66', shape: 'button', solid: false },
+            stone_button: { name: 'Taş Düğme', color: '#9e9e9e', shape: 'button', solid: false },
+
+            tall_grass: { name: 'Uzun Çimen', color: '#43a047', shape: 'plant', solid: false, pattern: 'tallgrass' },
+            poppy: { name: 'Gelincik Çiçeği', color: '#e53935', shape: 'plant', solid: false, pattern: 'flower_red' },
+            dandelion: { name: 'Karahindiba', color: '#fdd835', shape: 'plant', solid: false, pattern: 'flower_yellow' },
+            wheat_seeds: { name: 'Buğday Tohumu', color: '#7cb342', shape: 'plant', solid: false, pattern: 'seeds' },
+            wheat_young: { name: 'Genç Buğday', color: '#9ccc65', shape: 'plant', solid: false, pattern: 'wheat_mid' },
+            wheat_ripe: { name: 'Olgun Buğday', color: '#fbc02d', shape: 'plant', solid: false, pattern: 'wheat_ripe' },
+
+            leather_helmet: { name: 'Deri Kask', color: '#8d5524', armorSlot: 'helmet', defense: 1 },
+            leather_chest: { name: 'Deri Göğüslük', color: '#8d5524', armorSlot: 'chestplate', defense: 3 },
+            iron_helmet: { name: 'Demir Kask', color: '#cfd8dc', armorSlot: 'helmet', defense: 2 },
+            iron_chest: { name: 'Demir Göğüslük', color: '#cfd8dc', armorSlot: 'chestplate', defense: 6 },
+            iron_legs: { name: 'Demir Pantolon', color: '#cfd8dc', armorSlot: 'leggings', defense: 5 },
+            iron_boots: { name: 'Demir Bot', color: '#cfd8dc', armorSlot: 'boots', defense: 2 },
+            diamond_helmet: { name: 'Elmas Kask', color: '#4dd0e1', armorSlot: 'helmet', defense: 3 },
+            diamond_chest: { name: 'Elmas Göğüslük', color: '#4dd0e1', armorSlot: 'chestplate', defense: 8 },
+            diamond_legs: { name: 'Elmas Pantolon', color: '#4dd0e1', armorSlot: 'leggings', defense: 6 },
+            diamond_boots: { name: 'Elmas Bot', color: '#4dd0e1', armorSlot: 'boots', defense: 3 }
+        };
+
+        // Özel 3D Şekiller (Plaka, Düğme, Kapı ve Çapraz Bitki)
+        const geoPlate = new THREE.BoxGeometry(0.85, 0.08, 0.85);
+        const geoButton = new THREE.BoxGeometry(0.35, 0.22, 0.15);
+        const geoDoor = new THREE.BoxGeometry(1, 2, 0.16);
+        geoDoor.translate(0.5, 0.5, 0);
+
+        function createPlantMesh(mat) {
+            const group = new THREE.Group();
+            const p1 = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), mat);
+            p1.rotation.y = Math.PI / 4;
+            const p2 = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), mat);
+            p2.rotation.y = -Math.PI / 4;
+            group.add(p1, p2);
+            return group;
+        }
+
+        // Kapı Açma-Kapama, Düğme Basma ve Buğday Büyütme Fonksiyonu
+        function toggleInteract(obj) {
+            const data = obj.userData;
+            const def = ITEM_DEFS[data.type];
+            if (!def) return;
+
+            if (def.shape === 'door') {
+                data.isOpen = !data.isOpen;
+                data.solid = !data.isOpen;
+                obj.rotation.y = data.isOpen ? Math.PI / 2 : 0;
+                showToast(data.isOpen ? `${def.name} Açıldı` : `${def.name} Kapandı`);
+            } else if (def.shape === 'button') {
+                obj.position.z += 0.08;
+                showToast(`${def.name} Basıldı!`);
+                setTimeout(() => { if (obj.parent) obj.position.z -= 0.08; }, 700);
+            } else if (data.type === 'wheat_seeds') {
+                removeBlock(obj);
+                addBlock(data.x, data.y, data.z, 'wheat_young');
+                showToast('Buğday Büyüdü (Aşama 2)');
+            } else if (data.type === 'wheat_young') {
+                removeBlock(obj);
+                addBlock(data.x, data.y, data.z, 'wheat_ripe');
+                showToast('Buğday Olgunlaştı!');
+            }
+        }
+
+        // Zırh Kuşanma / Çıkarma ve Envanter Izgarası
+        const equippedArmor = { helmet: null, chestplate: null, leggings: null, boots: null };
+
+        function updateArmorUI() {
+            let totalDef = 0;
+            for (const [slotName, itemKey] of Object.entries(equippedArmor)) {
+                const el = document.getElementById(`slot-${slotName}`);
+                if (itemKey) {
+                    const def = ITEM_DEFS[itemKey];
+                    totalDef += def.defense;
+                    el.textContent = `${def.name} (+${def.defense})`;
+                    el.style.backgroundColor = def.color;
+                    el.classList.add('equipped');
+                } else {
+                    const labels = { helmet: 'Kask Boş', chestplate: 'Göğüslük Boş', leggings: 'Pantolon Boş', boots: 'Bot Boş' };
+                    el.textContent = labels[slotName];
+                    el.style.backgroundColor = 'transparent';
+                    el.classList.remove('equipped');
+                }
+            }
+            document.getElementById('armor-points').textContent = totalDef;
+        }
+
+        window.unequipArmor = function(slotName) {
+            if (equippedArmor[slotName]) {
+                equippedArmor[slotName] = null;
+                updateArmorUI();
+                showToast('Zırh çıkarıldı');
+            }
+        };
+
+        // Oyun Döngüsü İçine Eklenen Basınç Plakası Algılama Kodu
+        /*
+                const px = Math.round(camera.position.x);
+                const py = Math.round(camera.position.y - 1.3);
+                const pz = Math.round(camera.position.z);
+                plates.forEach(p => {
+                    const isStepped = (p.userData.x === px && p.userData.y === py && p.userData.z === pz);
+                    const targetY = isStepped ? p.userData.y - 0.49 : p.userData.y - 0.46;
+                    if (isStepped && !p.userData.pressed) {
+                        p.userData.pressed = true;
+                        showToast('Basınç Plakası Tetiklendi!');
+                    } else if (!isStepped) {
+                        p.userData.pressed = false;
+                    }
+        p.position.y = targetY;
+        });
+        */
+        import * as THREE from 'three';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+        // Sahne, Kamera ve Renderer
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87ceeb);
+        scene.fog = new THREE.Fog(0x87ceeb, 15, 65);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
+        const renderer = new THREE.WebGLRenderer({ antialias: false });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // Işıklandırma
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 40, 20);
+        scene.add(dirLight);
+
+        // Prosedürel Piksel Dokuları Oluşturma
+        function createPixelTexture(baseColor, noiseAmount) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 16; canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+            const color = new THREE.Color(baseColor);
+            for (let x = 0; x < 16; x++) {
+                for (let y = 0; y < 16; y++) {
+                    const delta = (Math.random() - 0.5) * noiseAmount;
+                    const r = Math.min(255, Math.max(0, (color.r + delta) * 255));
+                    const g = Math.min(255, Math.max(0, (color.g + delta) * 255));
+                    const b = Math.min(255, Math.max(0, (color.b + delta) * 255));
+                    ctx.fillStyle = `rgb(${r},${g},${b})`;
+                    ctx.fillRect(x, y, 1, 1);
+                }
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            return tex;
+        }
+
+        const materials = {
+            grass: [
+                new THREE.MeshLambertMaterial({ map: createPixelTexture(0x558b2f, 0.15) }),
+                new THREE.MeshLambertMaterial({ map: createPixelTexture(0x558b2f, 0.15) }),
+                new THREE.MeshLambertMaterial({ map: createPixelTexture(0x4caf50, 0.18) }), // Üst
+                new THREE.MeshLambertMaterial({ map: createPixelTexture(0x6d4c41, 0.15) }), // Alt
+                new THREE.MeshLambertMaterial({ map: createPixelTexture(0x558b2f, 0.15) }),
+                new THREE.MeshLambertMaterial({ map: createPixelTexture(0x558b2f, 0.15) })
+            ],
+            dirt: new THREE.MeshLambertMaterial({ map: createPixelTexture(0x795548, 0.15) }),
+            stone: new THREE.MeshLambertMaterial({ map: createPixelTexture(0x9e9e9e, 0.2) }),
+            wood: new THREE.MeshLambertMaterial({ map: createPixelTexture(0x6d4c41, 0.12) }),
+            leaves: new THREE.MeshLambertMaterial({ map: createPixelTexture(0x2e7d32, 0.22) })
+        };
+
+        // Dünya Verisi ve Blok Yönetimi
+        const blockGeo = new THREE.BoxGeometry(1, 1, 1);
+        const worldData = new Map();
+        const meshes = [];
+
+        function getKey(x, y, z) { return `${x},${y},${z}`; }
+
+        function addBlock(x, y, z, type) {
+            const key = getKey(x, y, z);
+            if (worldData.has(key)) return;
+            const mesh = new THREE.Mesh(blockGeo, materials[type]);
+            mesh.position.set(x, y, z);
+            mesh.userData = { x, y, z, type };
+            scene.add(mesh);
+            worldData.set(key, mesh);
+            meshes.push(mesh);
+        }
+
+        function removeBlock(mesh) {
+            const { x, y, z } = mesh.userData;
+            const key = getKey(x, y, z);
+            scene.remove(mesh);
+            worldData.delete(key);
+            const idx = meshes.indexOf(mesh);
+            if (idx > -1) meshes.splice(idx, 1);
+        }
+
+        // Başlangıç Arazisi ve Ağaçlar
+        const worldSize = 18;
+        for (let x = -worldSize; x <= worldSize; x++) {
+            for (let z = -worldSize; z <= worldSize; z++) {
+                const height = Math.floor(Math.sin(x * 0.18) * 2 + Math.cos(z * 0.18) * 2);
+                for (let y = -3; y <= height; y++) {
+                    let type = 'stone';
+                    if (y === height) type = 'grass';
+                    else if (y >= height - 2) type = 'dirt';
+                    addBlock(x, y, z, type);
+                }
+                // Rastgele ağaç oluşturma
+                if (Math.random() < 0.02 && Math.abs(x) > 2 && Math.abs(z) > 2) {
+                    const trunkH = 4;
+                    for (let ty = 1; ty <= trunkH; ty++) addBlock(x, height + ty, z, 'wood');
+                    for (let lx = -2; lx <= 2; lx++) {
+                        for (let lz = -2; lz <= 2; lz++) {
+                            for (let ly = trunkH - 1; ly <= trunkH + 1; ly++) {
+                                if (Math.abs(lx) + Math.abs(lz) + Math.abs(ly - trunkH) <= 3) {
+                                    addBlock(x + lx, height + ly, z + lz, 'leaves');
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Kontroller ve Seçili Blok
+        const controls = new PointerLockControls(camera, document.body);
+        const instructions = document.getElementById('instructions');
+        instructions.addEventListener('click', () => controls.lock());
+        controls.addEventListener('lock', () => instructions.style.display = 'none');
+        controls.addEventListener('unlock', () => instructions.style.display = 'flex');
+
+        const blockTypes = ['grass', 'dirt', 'stone', 'wood', 'leaves'];
+        let selectedIndex = 0;
+        const slots = document.querySelectorAll('.slot');
+
+        function selectSlot(index) {
+            selectedIndex = (index + blockTypes.length) % blockTypes.length;
+            slots.forEach((s, i) => s.classList.toggle('active', i === selectedIndex));
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key >= '1' && e.key <= '5') selectSlot(parseInt(e.key) - 1);
+        });
+        window.addEventListener('wheel', (e) => {
+            selectSlot(selectedIndex + (e.deltaY > 0 ? 1 : -1));
+        });
+
+        const inventoryModal = document.getElementById('inventory-modal');
+        const itemsGrid = document.getElementById('items-grid');
+        const toast = document.getElementById('toast');
+
+        blockTypes.forEach((type, index) => {
+            const item = document.createElement('div');
+            item.className = 'inv-item';
+            item.textContent = `${index + 1}: ${type}`;
+            item.style.backgroundColor = ['#4caf50', '#795548', '#9e9e9e', '#8d6e63', '#2e7d32'][index];
+            item.addEventListener('click', () => {
+                selectSlot(index);
+                inventoryModal.style.display = 'none';
+                if (document.pointerLockElement === null) instructions.click();
+            });
+            itemsGrid.appendChild(item);
+        });
+
+        window.unequipArmor = function(slotName) {
+            const slot = document.getElementById(`slot-${slotName}`);
+            if (slot) {
+                slot.classList.remove('equipped');
+                slot.textContent = `${slotName === 'helmet' ? 'Kask' : slotName === 'chestplate' ? 'Göğüslük' : slotName === 'leggings' ? 'Pantolon' : 'Bot'} Boş`;
+            }
+        };
+
+        function showToast(message) {
+            toast.textContent = message;
+            toast.style.opacity = '1';
+            clearTimeout(showToast.timeout);
+            showToast.timeout = setTimeout(() => toast.style.opacity = '0', 1800);
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyE') {
+                if (inventoryModal.style.display === 'block') {
+                    inventoryModal.style.display = 'none';
+                    if (document.pointerLockElement === null) instructions.click();
+                } else {
+                    inventoryModal.style.display = 'block';
+                    if (document.pointerLockElement) document.exitPointerLock();
+                }
+            }
+            if (e.code === 'KeyF') {
+                showToast('Yakında etkileşim içeriği');
+            }
+        });
+
+        // Blok Kırma ve Koyma (Raycaster)
+        const raycaster = new THREE.Raycaster();
+        raycaster.far = 7;
+
+        window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        window.addEventListener('mousedown', (e) => {
+            if (!controls.isLocked) return;
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            const hits = raycaster.intersectObjects(meshes);
+            if (hits.length > 0) {
+                const hit = hits[0];
+                if (e.button === 0) {
+                    removeBlock(hit.object);
+                } else if (e.button === 2) {
+                    const normal = hit.face.normal;
+                    addBlock(
+                        Math.round(hit.object.position.x + normal.x),
+                        Math.round(hit.object.position.y + normal.y),
+                        Math.round(hit.object.position.z + normal.z),
+                        blockTypes[selectedIndex]
+                    );
+                }
+            }
+        });
+
+        camera.position.set(0, 6, 0);
+        const velocity = new THREE.Vector3();
+        const keys = {};
+        let canJump = false;
+
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        function checkCollision(pos) {
+            const r = 0.3;
+            const minX = Math.round(pos.x - r), maxX = Math.round(pos.x + r);
+            const minZ = Math.round(pos.z - r), maxZ = Math.round(pos.z + r);
+            const minY = Math.round(pos.y - 1.5), maxY = Math.round(pos.y + 0.2);
+            for (let x = minX; x <= maxX; x++) {
+                for (let y = minY; y <= maxY; y++) {
+                    for (let z = minZ; z <= maxZ; z++) {
+                        if (worldData.has(getKey(x, y, z))) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Oyun Döngüsü
+        let prevTime = performance.now();
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = performance.now();
+            const delta = Math.min((time - prevTime) / 1000, 0.1);
+            prevTime = time;
+
+            if (controls.isLocked) {
+                const speed = 6.0;
+                const forward = new THREE.Vector3();
+                camera.getWorldDirection(forward);
+                forward.y = 0; forward.normalize();
+                const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+
+                const moveDir = new THREE.Vector3();
+                if (keys['KeyW']) moveDir.add(forward);
+                if (keys['KeyS']) moveDir.sub(forward);
+                if (keys['KeyD']) moveDir.add(right);
+                if (keys['KeyA']) moveDir.sub(right);
+                moveDir.normalize();
+
+                // Yatay hareket ve çarpışma
+                camera.position.x += moveDir.x * speed * delta;
+                if (checkCollision(camera.position)) camera.position.x -= moveDir.x * speed * delta;
+
+                camera.position.z += moveDir.z * speed * delta;
+                if (checkCollision(camera.position)) camera.position.z -= moveDir.z * speed * delta;
+
+                // Yerçekimi ve zıplama
+                if (keys['Space'] && canJump) {
+                    velocity.y = 7.5;
+                    canJump = false;
+                }
+                velocity.y -= 20.0 * delta;
+                camera.position.y += velocity.y * delta;
+
+                if (checkCollision(camera.position)) {
+                    camera.position.y -= velocity.y * delta;
+                    if (velocity.y < 0) canJump = true;
+                    velocity.y = 0;
+                }
+
+                // Haritadan düşerse başa ışınla
+                if (camera.position.y < -20) {
+                    camera.position.set(0, 8, 0);
+                    velocity.set(0, 0, 0);
+                }
+            }
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>

@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sayı Tuşlu Web Piyano</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 8px;
+            font-weight: 400;
+            letter-spacing: 2px;
+        }
+
+        p {
+            margin-bottom: 24px;
+            color: #a0a0b8;
+            font-size: 0.95rem;
+            text-align: center;
+        }
+
+        /* Kontrol Paneli Stilleri */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+            align-items: center;
+            background: #14141f;
+            padding: 16px 24px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 160px;
+        }
+
+        .control-group label {
+            font-size: 0.85rem;
+            color: #c4c4d8;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .control-group label span {
+            color: #6366f1;
+            font-weight: bold;
+        }
+
+        input[type="range"] {
+            accent-color: #4f46e5;
+            cursor: pointer;
+            height: 6px;
+            border-radius: 4px;
+        }
+
+        select {
+            background: #232336;
+            color: #fff;
+            border: 1px solid #3f3f5a;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            outline: none;
+        }
+
+        select:focus {
+            border-color: #4f46e5;
+        }
+
+        .reset-btn {
+            background: #2d2d44;
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+            align-self: flex-end;
+        }
+
+        .reset-btn:hover {
+            background: #4f46e5;
+        }
+
+        /* Piyano Stilleri */
+        .piano-container {
+            background: #14141f;
+            padding: 25px 20px 20px 20px;
+            border-radius: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 2px 3px rgba(255, 255, 255, 0.1);
+        }
+
+        .keys {
+            display: flex;
+            gap: 6px;
+        }
+
+        .key {
+            width: 65px;
+            height: 240px;
+            background: linear-gradient(to bottom, #ffffff 0%, #f2f2f2 85%, #dcdcdc 100%);
+            border: 1px solid #bbb;
+            border-radius: 0 0 8px 8px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+            padding-bottom: 18px;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #999, 0 8px 10px rgba(0, 0, 0, 0.4);
+            transition: transform 0.06s ease, box-shadow 0.06s ease, background 0.06s ease;
+            color: #333;
+        }
+
+        .key.active, .key:active {
+            transform: translateY(5px);
+            box-shadow: 0 1px 0 #999, 0 2px 4px rgba(0, 0, 0, 0.4);
+            background: linear-gradient(to bottom, #f0f0f0 0%, #e0e0e0 100%);
+        }
+
+        .key-number {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #2b2b3d;
+            background: #e4e4ec;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 6px;
+            margin-bottom: 8px;
+        }
+
+        .key.active .key-number {
+            background: #4f46e5;
+            color: #fff;
+        }
+
+        .note-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #777;
+        }
+
+        @media (max-width: 768px) {
+            .key {
+                width: 30px;
+                height: 170px;
+                padding-bottom: 10px;
+            }
+            .key-number {
+                width: 22px;
+                height: 22px;
+                font-size: 0.85rem;
+            }
+            .note-name {
+                font-size: 0.6rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>BİLGİSAYAR PİYANO</h1>
+    <p>Çalmak için klavyedeki <strong>1 - 9</strong> ve <strong>0</strong> tuşlarını kullanın</p>
+
+    <!-- Ton Ayar Paneli -->
+    <div class="controls">
+        <div class="control-group">
+            <label for="pitchShift">Ses Tonu (Perde): <span id="pitchValue">0</span></label>
+            <input type="range" id="pitchShift" min="-12" max="12" value="0" step="1">
+        </div>
+
+        <div class="control-group">
+            <label for="toneType">Ses Tınısı (Dalga):</label>
+            <select id="toneType">
+                <option value="triangle" selected>Klasik Piyano (Yumuşak)</option>
+                <option value="sine">Org / Flüt (Saf Ton)</option>
+                <option value="sawtooth">Synth (Parlak & Keskin)</option>
+                <option value="square">Retro 8-Bit (Atari)</option>
+            </select>
+        </div>
+
+        <button class="reset-btn" id="resetBtn">Sıfırla</button>
+    </div>
+
+    <select id="instrument-select">
+        <option value="piano">🎹 Klasik Piyano</option>
+        <option value="guitar">🎸 Akustik / Elektro Gitar</option>
+        <option value="xylophone">🎶 Renkli Ksilofon</option>
+        <option value="drums">🥁 Ritim & Davul Pad</option>
+        <option value="synth">🎛️ Retro 8-Bit Synth</option>
+    </select>
+
+
+
+<!-- Enstrümanın dinamik olarak çizileceği sahne -->
+<div id="instrument-stage"></div>
+
+    <div class="piano-container">
+        <div class="keys">
+            <div class="key" data-key="1" data-freq="261.63">
+                <span class="key-number">1</span>
+                <span class="note-name">Do</span>
+            </div>
+            <div class="key" data-key="2" data-freq="293.66">
+                <span class="key-number">2</span>
+                <span class="note-name">Re</span>
+            </div>
+            <div class="key" data-key="3" data-freq="329.63">
+                <span class="key-number">3</span>
+                <span class="note-name">Mi</span>
+            </div>
+            <div class="key" data-key="4" data-freq="349.23">
+                <span class="key-number">4</span>
+                <span class="note-name">Fa</span>
+            </div>
+            <div class="key" data-key="5" data-freq="392.00">
+                <span class="key-number">5</span>
+                <span class="note-name">Sol</span>
+            </div>
+            <div class="key" data-key="6" data-freq="440.00">
+                <span class="key-number">6</span>
+                <span class="note-name">La</span>
+            </div>
+            <div class="key" data-key="7" data-freq="493.88">
+                <span class="key-number">7</span>
+                <span class="note-name">Si</span>
+            </div>
+            <div class="key" data-key="8" data-freq="523.25">
+                <span class="key-number">8</span>
+                <span class="note-name">Do (İnce)</span>
+            </div>
+            <div class="key" data-key="9" data-freq="587.33">
+                <span class="key-number">9</span>
+                <span class="note-name">Re (İnce)</span>
+            </div>
+            <div class="key" data-key="0" data-freq="659.25">
+                <span class="key-number">0</span>
+                <span class="note-name">Mi (İnce)</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+        const instrumentData = {
+  // 1. PİYANO: Tam üstten görünüm - Tuşlar soldan sağa (Do'dan Mi'ye) beyaz tuşların tam üzerinde
+  piano: {
+    img: "https://unsplash.com",
+    points: [
+      {x: 14, y: 78, label: "Do"},   // 1
+      {x: 22, y: 78, label: "Re"},   // 2
+      {x: 30, y: 78, label: "Mi"},   // 3
+      {x: 38, y: 78, label: "Fa"},   // 4
+      {x: 46, y: 78, label: "Sol"},  // 5
+      {x: 54, y: 78, label: "La"},   // 6
+      {x: 62, y: 78, label: "Si"},   // 7
+      {x: 70, y: 78, label: "Do2"},  // 8
+      {x: 78, y: 78, label: "Re2"},  // 9
+      {x: 86, y: 78, label: "Mi2"}   // 0
+    ]
+  },
+
+  // 2. BATERİ: Tam karşıdan set görünümü - Her numara ilgili davul derisinin veya zilin merkezinde
+  drums: {
+    img: "https://unsplash.com",
+    points: [
+      {x: 50, y: 76, label: "Kick"},      // 1 -> Ortadaki büyük bas davulun tam ortası
+      {x: 34, y: 63, label: "Trampet"},   // 2 -> Sol öndeki trampet derisinin ortası
+      {x: 17, y: 50, label: "Hi-Hat"},    // 3 -> En soldaki ikili zilin ortası
+      {x: 41, y: 44, label: "Tom 1"},     // 4 -> Sol üst asma tomun ortası
+      {x: 57, y: 44, label: "Tom 2"},     // 5 -> Sağ üst asma tomun ortası
+      {x: 68, y: 64, label: "Floor Tom"}, // 6 -> Sağ alttaki yer tomunun ortası
+      {x: 24, y: 24, label: "Crash"},     // 7 -> Sol üstteki büyük zilin ortası
+      {x: 76, y: 26, label: "Ride"},      // 8 -> Sağ üstteki büyük zilin ortası
+      {x: 49, y: 20, label: "Splash"},    // 9 -> Üst ortadaki zilin ortası
+      {x: 85, y: 48, label: "China"}      // 0 -> En sağdaki zilin ortası
+    ]
+  },
+
+  // 3. GİTAR: Sap (klavye) ve perdeler görünümü - Notalar gitar sapındaki perdelerin (fret) üzerinde
+  guitar: {
+    img: "https://unsplash.com",
+    points: [
+      {x: 16, y: 52, label: "1.Perde"}, // 1
+      {x: 24, y: 52, label: "2.Perde"}, // 2
+      {x: 32, y: 52, label: "3.Perde"}, // 3
+      {x: 40, y: 52, label: "4.Perde"}, // 4
+      {x: 48, y: 52, label: "5.Perde"}, // 5
+      {x: 56, y: 52, label: "6.Perde"}, // 6
+      {x: 64, y: 52, label: "7.Perde"}, // 7
+      {x: 72, y: 52, label: "8.Perde"}, // 8
+      {x: 80, y: 52, label: "9.Perde"}, // 9
+      {x: 88, y: 52, label: "10.Perde"} // 0
+    ]
+  },
+
+  // 4. SAKSAFON / FLÜT: Tuş mekanizması görünümü - Parmak basılan sedef tuşların tam üzerinde
+  saxophone: {
+    img: "https://unsplash.com",
+    points: [
+      {x: 36, y: 25, label: "Si"},  // 1 -> Üst parmak tuşu
+      {x: 39, y: 31, label: "La"},  // 2
+      {x: 42, y: 37, label: "Sol"}, // 3
+      {x: 46, y: 45, label: "Fa"},  // 4 -> Orta parmak tuşu
+      {x: 49, y: 51, label: "Mi"},  // 5
+      {x: 52, y: 57, label: "Re"},  // 6
+      {x: 56, y: 64, label: "Do"},  // 7 -> Alt parmak tuşu
+      {x: 60, y: 70, label: "Do#"}, // 8
+      {x: 64, y: 76, label: "Re#"}, // 9
+      {x: 68, y: 82, label: "Mi2"}  // 0
+    ]
+  }
+};
+
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioCtx;
+
+        const pitchSlider = document.getElementById('pitchShift');
+        const pitchValueLabel = document.getElementById('pitchValue');
+        const toneSelect = document.getElementById('toneType');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // Kaydırıcı değiştikçe değeri ekranda güncelle
+        pitchSlider.addEventListener('input', () => {
+            const val = parseInt(pitchSlider.value);
+            pitchValueLabel.textContent = val > 0 ? `+${val}` : val;
+        });
+
+        // Ayarları varsayılana döndür
+        resetBtn.addEventListener('click', () => {
+            pitchSlider.value = 0;
+            pitchValueLabel.textContent = '0';
+            toneSelect.value = 'triangle';
+        });
+
+        const activeNotes = new Map();
+
+        function startTone(keyElement) {
+            if (!keyElement) return;
+
+            const key = keyElement.dataset.key;
+            if (activeNotes.has(key)) return;
+
+            if (!audioCtx) {
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const baseFreq = parseFloat(keyElement.dataset.freq);
+            const semitones = parseInt(pitchSlider.value);
+            const adjustedFreq = baseFreq * Math.pow(2, semitones / 12);
+            const selectedWave = toneSelect.value;
+            const now = audioCtx.currentTime;
+
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            const osc2Gain = audioCtx.createGain();
+
+            osc1.type = selectedWave;
+            osc1.frequency.setValueAtTime(adjustedFreq, now);
+
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(adjustedFreq * 2, now);
+            osc2Gain.gain.setValueAtTime(0.12, now);
+
+            const peakGain = (selectedWave === 'sawtooth' || selectedWave === 'square') ? 0.25 : 0.5;
+            gainNode.gain.setValueAtTime(0.001, now);
+            gainNode.gain.linearRampToValueAtTime(peakGain, now + 0.02);
+
+            osc1.connect(gainNode);
+            osc2.connect(osc2Gain);
+            osc2Gain.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            osc1.start(now);
+            osc2.start(now);
+
+            activeNotes.set(key, { keyElement, osc1, osc2, gainNode });
+            keyElement.classList.add('active');
+        }
+
+        function stopTone(key) {
+            const note = activeNotes.get(key);
+            if (!note) return;
+
+            const now = audioCtx.currentTime;
+            const { osc1, osc2, gainNode, keyElement } = note;
+
+            gainNode.gain.cancelScheduledValues(now);
+            gainNode.gain.setValueAtTime(Math.max(gainNode.gain.value, 0.001), now);
+            gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+            osc1.stop(now + 0.13);
+            osc2.stop(now + 0.13);
+            keyElement.classList.remove('active');
+            activeNotes.delete(key);
+        }
+
+        // Fare ile basılı tutma desteği
+        const keys = document.querySelectorAll('.key');
+        keys.forEach(key => {
+            key.addEventListener('pointerdown', (e) => {
+                key.setPointerCapture?.(e.pointerId);
+                startTone(key);
+            });
+            key.addEventListener('pointerup', () => stopTone(key.dataset.key));
+            key.addEventListener('pointercancel', () => stopTone(key.dataset.key));
+        });
+
+        // Klavye sayı tuşları desteği
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            const validKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+            if (validKeys.includes(e.key)) {
+                const targetKey = document.querySelector(`.key[data-key="${e.key}"]`);
+                startTone(targetKey);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => stopTone(e.key));
+        const drumLayout = [
+  { name: 'Kick', size: 110, top: 160, left: 270, type: 'drum-head' },      // 1 (Büyük Bas Davul)
+  { name: 'Snare', size: 85, top: 150, left: 160, type: 'drum-head' },      // 2 (Trampet)
+  { name: 'Hi-Hat', size: 75, top: 100, left: 70, type: 'cymbal' },         // 3 (Sol Zil)
+  { name: 'Tom 1', size: 75, top: 70, left: 210, type: 'drum-head' },       // 4 (Üst Sol Tom)
+  { name: 'Tom 2', size: 75, top: 70, left: 365, type: 'drum-head' },       // 5 (Üst Sağ Tom)
+  { name: 'Floor Tom', size: 95, top: 150, left: 405, type: 'drum-head' },  // 6 (Yer Tomu)
+  { name: 'Crash', size: 90, top: 20, left: 110, type: 'cymbal' },          // 7 (Sol Üst Zil)
+  { name: 'Ride', size: 95, top: 20, left: 450, type: 'cymbal' },           // 8 (Sağ Üst Zil)
+  { name: 'Splash', size: 65, top: 15, left: 292, type: 'cymbal' },         // 9 (Orta Küçük Zil)
+  { name: 'China', size: 80, top: 110, left: 520, type: 'cymbal' }          // 0 (Sağ Kenar Zil)
+];
+
+function renderInstrument() {
+  stage.innerHTML = '';
+
+  if (currentInstrument === 'piano' || currentInstrument === 'synth') {
+    const container = document.createElement('div');
+    container.className = 'piano-container';
+    notes.forEach((n, idx) => {
+      const keyEl = document.createElement('div');
+      keyEl.className = 'piano-key';
+      keyEl.dataset.key = n.key;
+      if (currentInstrument === 'synth') {
+        keyEl.style.background = '#222';
+        keyEl.style.color = '#00ffcc';
+      }
+      keyEl.innerHTML = `<span>${n.key}</span><small>${n.name}</small>`;
+      keyEl.addEventListener('mousedown', () => triggerNote(idx));
+      container.appendChild(keyEl);
+    });
+    stage.appendChild(container);
+
+  } else if (currentInstrument === 'guitar') {
+    const container = document.createElement('div');
+    container.className = 'guitar-body';
+    container.innerHTML = '<div class="sound-hole"></div>'; // Ses deliği eklendi
+    notes.forEach((n, idx) => {
+      const strEl = document.createElement('div');
+      strEl.className = 'guitar-string';
+      strEl.dataset.key = n.key;
+      strEl.innerHTML = `<span style="background:#222;padding:2px 6px;border-radius:4px;font-size:12px;">${n.key}</span>
+                         <span style="background:#222;padding:2px 6px;border-radius:4px;font-size:12px;">${n.name}</span>`;
+      strEl.addEventListener('mousedown', () => triggerNote(idx));
+      container.appendChild(strEl);
+    });
+    stage.appendChild(container);
+
+  } else if (currentInstrument === 'drums') {
+    const container = document.createElement('div');
+    container.className = 'drum-kit';
+    notes.forEach((n, idx) => {
+      const d = drumLayout[idx];
+      const piece = document.createElement('div');
+      piece.className = `drum-piece ${d.type}`;
+      piece.dataset.key = n.key;
+      piece.style.width = `${d.size}px`;
+      piece.style.height = `${d.size}px`;
+      piece.style.top = `${d.top}px`;
+      piece.style.left = `${d.left}px`;
+      piece.innerHTML = `<span style="font-size:16px">${n.key}</span><small style="font-size:11px">${d.name}</small>`;
+      piece.addEventListener('mousedown', () => triggerNote(idx));
+      container.appendChild(piece);
+    });
+    stage.appendChild(container);
+
+  } else if (currentInstrument === 'xylophone') {
+    const container = document.createElement('div');
+    container.className = 'xylophone-container';
+    notes.forEach((n, idx) => {
+      const barEl = document.createElement('div');
+      barEl.className = 'xylo-bar';
+      barEl.dataset.key = n.key;
+      barEl.style.backgroundColor = xyloColors[idx];
+      barEl.style.height = `${100 - idx * 4}%`;
+      barEl.innerHTML = `<span>${n.key}</span><span>${n.name}</span>`;
+      barEl.addEventListener('mousedown', () => triggerNote(idx));
+      container.appendChild(barEl);
+    });
+    stage.appendChild(container);
+  }
+}
+    </script>
+    <style>
+
+        #instrument-image-box {
+  position: relative;
+  width: 800px;
+  aspect-ratio: 16 / 9; /* Resim ve tuş koordinatları her ekranda kilitli kalır */
+  margin: 20px auto;
+}
+#instrument-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: fill; /* Kırpmayı önleyerek koordinatların kaymasını engeller */
+}
+
+        .drum-kit {
+  position: relative;
+  width: 650px;
+  height: 300px;
+  background: radial-gradient(circle, #2a2a2a 0%, #141414 100%);
+  border-radius: 20px;
+  border: 2px solid #333;
+}
+.drum-piece {
+  position: absolute;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.06s, filter 0.06s;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.6);
+}
+/* Davul Derisi Görünümü */
+.drum-head {
+  background: radial-gradient(circle, #f5f5f5 60%, #cccccc 100%);
+  color: #111;
+  border: 6px solid #b71c1c; /* Kırmızı davul kasnağı */
+}
+/* Altın Zil Görünümü */
+.cymbal {
+  background: radial-gradient(circle, #ffd54f 20%, #ffb300 80%, #ff8f00 100%);
+  color: #222;
+  border: 2px solid #ffe082;
+}
+.drum-piece.active {
+  transform: scale(0.92);
+  filter: brightness(1.3);
+}
+
+/* GERÇEKÇİ GİTAR GÖVDESİ VE TELLERİ */
+.guitar-body {
+  position: relative;
+  width: 100%;
+  height: 250px;
+  background: linear-gradient(90deg, #4e342e 0%, #8d6e63 50%, #3e2723 100%);
+  border-radius: 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 15px 30px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 5px solid #271914;
+}
+/* Gitar Ses Deliği */
+.sound-hole {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 150px;
+  height: 150px;
+  background: #1a100c;
+  border-radius: 50%;
+  border: 8px solid #d7ccc8;
+  box-shadow: inset 0 0 20px #000;
+  pointer-events: none;
+}
+.guitar-string {
+  position: relative;
+  z-index: 2;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.guitar-string::after {
+  content: '';
+  position: absolute;
+  left: 45px;
+  right: 45px;
+  height: 2px;
+  background: #e0e0e0;
+  box-shadow: 0 1px 3px #000;
+}
+.guitar-string.active::after {
+  background: #ffca28;
+  height: 5px;
+}
+    </style>
+</body>
+</html>

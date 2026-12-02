@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>J.A.R.V.İ.S Sesli Asistan</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container {
+            text-align: center;
+            background: #1e293b;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            width: 80%;
+            max-width: 500px;
+        }
+        .mic-btn {
+            background: #3b82f6;
+            border: none;
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            color: white;
+            font-size: 32px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.5);
+            margin: 20px 0;
+        }
+        .mic-btn.listening {
+            background: #ef4444;
+            animation: pulse 1.5s infinite;
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.7);
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+        .status-box {
+            background: #0f172a;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            min-height: 50px;
+            font-size: 14px;
+            color: #94a3b8;
+        }
+        .highlight {
+            color: #3b82f6;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>
+        
+        Flask Yapay Zeka Asistanı</h2>
+    <p>Konuşmak için aşağıdaki mikrofona tıklayın ve komut verin.</p>
+    
+    <button class="mic-btn" id="micBtn">🎙️</button>
+    
+    <div class="status-box" id="statusBox">
+        Sistem hazır. Mikrofon ikonuna basarak dinlemeyi başlatın...
+    </div>
+</div>
+
+<script>
+    const micBtn = document.getElementById('micBtn');
+    const statusBox = document.getElementById('statusBox');
+
+    micBtn.addEventListener('click', async () => {
+        // Arayüzü dinleme moduna al
+        micBtn.classList.add('listening');
+        statusBox.innerHTML = "<span class='highlight'>⏳ Sizi dinliyorum... Bilgisayarınıza doğru konuşun.</span>";
+
+        try {
+            // Flask backend'e istek atıyoruz
+            const response = await fetch('/dinle', { method: 'POST' });
+            const data = await response.json();
+
+            if (data.status === 'success') {
+                statusBox.innerHTML = `<strong>Söylenen:</strong> "${data.soylenen}" <br> <strong>Durum:</strong> ${data.cevap}`;
+            } else {
+                statusBox.innerHTML = `<span style="color:#ef4444;">Hata: ${data.message}</span>`;
+            }
+        } catch (error) {
+            statusBox.innerHTML = "<span style='color:#ef4444;'>Sunucu bağlantı hatası oluştu.</span>";
+        } finally {
+            // Dinleme bittiğinde butonu eski haline getir
+            micBtn.classList.remove('listening');
+        }
+    });
+</script>
+
+</body>
+</html>

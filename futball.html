@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Pro Stadyum Futbolu</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: row; /* Elemanları yan yana dizer */
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            height: 100vh;
+            margin: 0;
+            background: radial-gradient(circle at center, #1e272e 0%, #0a0e12 100%);
+            color: white;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+        #game-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #side-controls {
+            width: 230px;
+            background: rgba(47, 54, 64, 0.95);
+            border: 1px solid #353b48;
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+            font-size: 13px;
+            line-height: 1.75;
+        }
+        #side-controls h3 {
+            margin: 0 0 6px 0;
+            font-size: 15px;
+            border-bottom: 1px solid rgba(255,255,255,0.15);
+            padding-bottom: 4px;
+        }
+        .key-badge {
+            background: #1e272e;
+            border: 1px solid #57606f;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 11px;
+            color: #ffffff;
+        }
+        #ui {
+            display: flex;
+            justify-content: space-between;
+            width: 860px;
+            margin-bottom: 12px;
+            font-size: 18px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <body>
+
+    <div id="game-area">
+        <div id="ui">
+            <div style="color: #00a8ff;">Mavi: <span id="score1">0</span></div>
+            <div id="timer">02:00</div>
+            <button id="modeBtn" onclick="toggleMode()">Mod: Bilgisayara Karşı</button>
+            <div style="color: #fbc531;">Sarı: <span id="score2">0</span></div>
+        </div>
+
+        <canvas id="gameCanvas" width="820" height="520"></canvas>
+    </div>
+
+    <div id="side-controls">
+        <h3 style="color: #00a8ff;">MAVİ OYUNCU</h3>
+        <div><span class="key-badge">W A S D</span> Hareket</div>
+        <div><span class="key-badge">Sol Shift</span> Depar (Koşu)</div>
+        <div><span class="key-badge">Space</span> Sert Şut</div>
+        <div><span class="key-badge">E</span> Falsolu Şut</div>
+        <div><span class="key-badge">Q</span> Panenka Şut</div>
+        <div><span class="key-badge">F</span> Kayma (Tackle)</div>
+
+        <h3 style="color: #fbc531; margin-top: 14px;">SARI OYUNCU</h3>
+        <div><span class="key-badge">Yön Tuşları</span> Hareket</div>
+        <div><span class="key-badge">Sağ Shift / 0</span> Depar</div>
+        <div><span class="key-badge">Enter</span> Sert Şut</div>
+        <div><span class="key-badge">M</span> Falsolu Şut</div>
+        <div><span class="key-badge">N</span> Panenka Şut</div>
+        <div><span class="key-badge">K</span> Kayma (Tackle)</div>
+
+        <h3 style="color: #dcdde1; margin-top: 14px;">GENEL</h3>
+        <div><span class="key-badge">R</span> Maçı Sıfırla</div>
+    </div>
+
+<script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // --- SES MOTORU ---
+    let audioCtx = null;
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playSound(type) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        if (type === 'kick' || type === 'hard') {
+            osc.type = type === 'hard' ? 'triangle' : 'sine';
+            osc.frequency.setValueAtTime(type === 'hard' ? 190 : 120, now);
+            osc.frequency.exponentialRampToValueAtTime(35, now + 0.14);
+            gain.gain.setValueAtTime(type === 'hard' ? 0.5 : 0.3, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(now + 0.14);
+        } else if (type === 'panenka') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(480, now + 0.25);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(now + 0.25);
+        } else if (type === 'slide') {
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(140, now);
+            osc.frequency.linearRampToValueAtTime(60, now + 0.2);
+            gain.gain.setValueAtTime(0.15, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(now + 0.2);
+        } else if (type === 'whistle' || type === 'foul') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(2900, now);
+            osc.frequency.setValueAtTime(2600, now + 0.15);
+            osc.frequency.setValueAtTime(2950, now + 0.3);
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.55);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(now + 0.55);
+        } else if (type === 'goal') {
+            const notes = [261.63, 329.63, 392.00, 523.25];
+            notes.forEach((freq, idx) => {
+                const o = audioCtx.createOscillator();
+                const g = audioCtx.createGain();
+                o.type = 'sawtooth';
+                o.frequency.value = freq;
+                g.gain.setValueAtTime(0.15, now + idx * 0.1);
+                g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.1 + 0.35);
+                o.connect(g); g.connect(audioCtx.destination);
+                o.start(now + idx * 0.1); o.stop(now + idx * 0.1 + 0.35);
+            });
+        }
+    }
+
+    // --- OYUN DEĞİŞKENLERİ ---
+    const fieldTop = 45;
+    const fieldBottom = canvas.height - 45;
+    const penBoxW = 135;
+    const penBoxH = 260;
+
+    let isAI = true;
+    let score1 = 0;
+    let score2 = 0;
+    let timeLeft = 120;
+    let gameOver = false;
+
+    let bannerText = "";
+    let bannerColor = "#fbc531";
+    let bannerTimer = 0;
+    let shakeTimer = 0;
+
+    // Duran Top & Penaltı Durumları
+    let setPieceMode = null; // null, 'foul', 'penalty'
+    let setPieceTaker = 1;   // 1 veya 2
+    let penaltyShotTaken = false;
+
+    const keys = {};
+    let particles = [];
+    let crowd = [];
+
+    function initCrowd() {
+        crowd = [];
+        const colors = ["#00a8ff", "#fbc531", "#e84118", "#ffffff", "#9c88ff", "#4cd137"];
+        for (let x = 15; x < canvas.width - 10; x += 18) {
+            crowd.push({ x: x, baseY: 14, offset: Math.random() * 10, color: colors[Math.floor(Math.random() * colors.length)] });
+            crowd.push({ x: x + 8, baseY: 30, offset: Math.random() * 10, color: colors[Math.floor(Math.random() * colors.length)] });
+            crowd.push({ x: x, baseY: canvas.height - 30, offset: Math.random() * 10, color: colors[Math.floor(Math.random() * colors.length)] });
+            crowd.push({ x: x + 8, baseY: canvas.height - 14, offset: Math.random() * 10, color: colors[Math.floor(Math.random() * colors.length)] });
+        }
+    }
+    initCrowd();
+
+    const ball = {
+        x: canvas.width / 2, y: canvas.height / 2,
+        radius: 12, vx: 0, vy: 0,
+        spin: 0,        // Falso değeri
+        z: 0, vz: 0,    // Panenka yüksekliği
+        friction: 0.985,
+        color: "#ffffff"
+    };
+
+    function createPlayer(x, y, color) {
+        return {
+            x: x, y: y, radius: 20,
+            startX: x, startY: y,
+            vx: 0, vy: 0,
+            facing: 0,
+            baseSpeed: 4.1, sprintSpeed: 6.5,
+            stamina: 100, maxStamina: 100,
+            isSprinting: false,
+            slideTimer: 0, slideCooldown: 0,
+            slideDuration: 16, slideCooldownDuration: 45,
+            slideVx: 0, slideVy: 0,
+            touchedBallInSlide: false,
+            lastDirX: 1, lastDirY: 0,
+            color: color,
+            reset() {
+                this.x = this.startX;
+                this.y = this.startY;
+                this.vx = 0;
+                this.vy = 0;
+                this.stamina = this.maxStamina;
+                this.isSprinting = false;
+                this.slideTimer = 0;
+                this.slideCooldown = 0;
+                this.slideVx = 0;
+                this.slideVy = 0;
+                this.touchedBallInSlide = false;
+            },
+            setPosition(nextX, nextY) {
+                this.x = Math.max(this.radius, Math.min(canvas.width - this.radius, nextX));
+                this.y = Math.max(fieldTop + this.radius, Math.min(fieldBottom - this.radius, nextY));
+            },
+            setFacing(directionX, directionY) {
+                const length = Math.hypot(directionX, directionY);
+                if (length > 0) {
+                    this.lastDirX = directionX / length;
+                    this.lastDirY = directionY / length;
+                    this.facing = Math.atan2(this.lastDirY, this.lastDirX);
+                }
+            }
+        };
+    }
+
+    const p1 = createPlayer(170, canvas.height / 2, "#00a8ff");
+    const p2 = createPlayer(canvas.width - 170, canvas.height / 2, "#fbc531");
+    p2.lastDirX = -1;
+
+    const goalWidth = 18;
+    const goalHeight = 135;
+    let foulerNum = null;
+    let foulX = canvas.width / 2;
+    let foulY = canvas.height / 2;
+
+    window.addEventListener("keydown", e => {
+        initAudio();
+        keys[e.code] = true;
+        keys[e.key.toLowerCase()] = true;
+        if (e.key.toLowerCase() === 'r') resetGame();
+    });
+    window.addEventListener("keyup", e => {
+        keys[e.code] = false;
+        keys[e.key.toLowerCase()] = false;
+    });
+    window.addEventListener("click", initAudio);
+
+    function showBanner(text, color = "#fbc531", duration = 75) {
+        bannerText = text;
+        bannerColor = color;
+        bannerTimer = duration;
+    }
+
+    function toggleMode() {
+        initAudio();
+        isAI = !isAI;
+        document.getElementById("modeBtn").innerText = isAI ? "Mod: Bilgisayara Karşı" : "Mod: 2 Kişilik";
+        resetGame();
+    }
+
+    function spawnConfetti(x, y) {
+        const colors = ["#00a8ff", "#fbc531", "#e84118", "#4cd137", "#ffffff"];
+        for (let i = 0; i < 45; i++) {
+            particles.push({
+                x: x, y: y,
+                vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10,
+                size: Math.random() * 6 + 3,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                life: 60
+            });
+        }
+    }
+
+    setInterval(() => {
+        if (!gameOver && timeLeft > 0 && !setPieceMode) {
+            timeLeft--;
+            let mins = Math.floor(timeLeft / 60);
+            let secs = timeLeft % 60;
+            document.getElementById("timer").innerText = 
+                `${mins < 10 ? '0' : ''}${mins}:${secs < 10 ? '0' : ''}${secs}`;
+            if (timeLeft === 0) {
+                gameOver = true;
+                playSound('whistle');
+                if (score1 !== score2) spawnConfetti(canvas.width / 2, canvas.height / 2);
+            }
+        }
+    }, 1000);
+
+    function resetPositions() {
+        playSound('foul');
+        shakeTimer = 10;
+        let victimNum = foulerNum === 1 ? 2 : 1;
+        setPieceTaker = victimNum;
+        penaltyShotTaken = false;
+
+        ball.vx = 0; ball.vy = 0; ball.spin = 0; ball.z = 0; ball.vz = 0;
+        p1.slideTimer = 0; p2.slideTimer = 0;
+
+        const penTop = canvas.height / 2 - penBoxH / 2;
+        const penBottom = canvas.height / 2 + penBoxH / 2;
+        const inPenBoxY = foulY > penTop && foulY < penBottom;
+
+        // Mavi faul yaptıysa ve kendi ceza sahasındaysa -> Sarı'ya Penaltı
+        if (foulerNum === 1 && foulX < penBoxW && inPenBoxY) {
+            setPieceMode = 'penalty';
+            showBanner("PENALTI! (SARI)", "#fbc531", 90);
+            ball.x = 105; ball.y = canvas.height / 2;
+            p2.x = 155; p2.y = canvas.height / 2;
+            p1.x = 18;  p1.y = canvas.height / 2;
+        }
+        // Sarı faul yaptıysa ve kendi ceza sahasındaysa -> Mavi'ye Penaltı
+        else if (foulerNum === 2 && foulX > canvas.width - penBoxW && inPenBoxY) {
+            setPieceMode = 'penalty';
+            showBanner("PENALTI! (MAVİ)", "#00a8ff", 90);
+            ball.x = canvas.width - 105; ball.y = canvas.height / 2;
+            p1.x = canvas.width - 155; p1.y = canvas.height / 2;
+            p2.x = canvas.width - 18;  p2.y = canvas.height / 2;
+        }
+        // Normal Serbest Vuruş (Faul)
+        else {
+            setPieceMode = 'foul';
+            showBanner(victimNum === 1 ? "FAUL! (MAVİ)" : "FAUL! (SARI)", "#e84118", 75);
+            ball.x = Math.max(40, Math.min(canvas.width - 40, foulX));
+            ball.y = Math.max(fieldTop + 30, Math.min(fieldBottom - 30, foulY));
+            if (victimNum === 1) {
+                p1.x = ball.x - 32; p1.y = ball.y;
+                p2.x = Math.min(canvas.width - 30, ball.x + 110); p2.y = ball.y;
+            } else {
+                p2.x = ball.x + 32; p2.y = ball.y;
+                p1.x = Math.max(30, ball.x - 110); p1.y = ball.y;
+            }
+        }
+    }
+
+    function startSlide(player, dirX, dirY) {
+        if (player.slideCooldown > 0 || player.slideTimer > 0 || player.stamina < 20) return;
+        player.stamina -= 20;
+        player.slideTimer = player.slideDuration;
+        player.slideCooldown = player.slideCooldownDuration;
+        player.touchedBallInSlide = false;
+        player.setFacing(dirX, dirY);
+        player.slideVx = player.lastDirX * 9.5;
+        player.slideVy = player.lastDirY * 9.5;
+        playSound('slide');
+    }
+
+    function handlePlayerMovement(player, up, down, left, right, sprintKey, slideKey, playerNum) {
+        if (player.slideCooldown > 0) player.slideCooldown--;
+
+        // Penaltı modunda kısıtlamalar
+        if (setPieceMode === 'penalty' && !penaltyShotTaken) {
+            if (playerNum !== setPieceTaker) {
+                // Kaleci sadece kale çizgisinde yukarı aşağı hareket edebilir
+                const goalTop = canvas.height / 2 - goalHeight / 2 + player.radius;
+                const goalBottom = canvas.height / 2 + goalHeight / 2 - player.radius;
+                if (up && player.y > goalTop) player.y -= 3.8;
+                if (down && player.y < goalBottom) player.y += 3.8;
+                return;
+            }
+        }
+        if (setPieceMode === 'foul' && playerNum !== setPieceTaker) {
+            return; // Faul atışı kullanılana kadar rakip bekler
+        }
+
+        // Kayma animasyonu devam ediyorsa
+        if (player.slideTimer > 0) {
+            player.slideTimer--;
+            player.x += player.slideVx;
+            player.y += player.slideVy;
+            player.slideVx *= 0.92;
+            player.slideVy *= 0.92;
+            player.setPosition(player.x, player.y);
+            return;
+        }
+
+        let dx = 0, dy = 0;
+        if (up) dy -= 1;
+        if (down) dy += 1;
+        if (left) dx -= 1;
+        if (right) dx += 1;
+
+        if (dx !== 0 || dy !== 0) {
+            player.setFacing(dx, dy);
+            dx = player.lastDirX;
+            dy = player.lastDirY;
+        }
+
+        // Depar ve Enerji Barı Yönetimi
+        if (sprintKey && (dx !== 0 || dy !== 0) && player.stamina > 2) {
+            player.isSprinting = true;
+            player.stamina = Math.max(0, player.stamina - 0.65);
+        } else {
+            player.isSprinting = false;
+            player.stamina = Math.min(player.maxStamina, player.stamina + 0.35);
+        }
+
+        let currentSpeed = player.isSprinting ? player.sprintSpeed : (player.stamina < 10 ? 3.0 : player.baseSpeed);
+        player.x += dx * currentSpeed;
+        player.y += dy * currentSpeed;
+
+        player.setPosition(player.x, player.y);
+
+        if (slideKey && !setPieceMode) {
+            startSlide(player, player.lastDirX, player.lastDirY);
+        }
+    }
+
+    function checkBallCollision(player, playerNum) {
+        let dx = ball.x - player.x;
+        let dy = ball.y - player.y;
+        let dist = Math.hypot(dx, dy);
+
+        // Panenka topu havadayken üzerinden geçebilir
+        if (ball.z > 14) return;
+
+        if (dist < ball.radius + player.radius) {
+            if (player.slideTimer > 0) player.touchedBallInSlide = true;
+
+            let angle = Math.atan2(dy, dx);
+            let isHard = playerNum === 1 ? keys['Space'] : keys['Enter'];
+            let isCurve = playerNum === 1 ? keys['e'] : keys['m'];
+            let isPanenka = playerNum === 1 ? keys['q'] : keys['n'];
+
+            // Yapay zeka şut tercihi
+            if (isAI && playerNum === 2 && Math.random() < 0.25) isHard = true;
+
+            if (isPanenka) {
+                ball.vx = Math.cos(angle) * 5.2;
+                ball.vy = Math.sin(angle) * 5.2;
+                ball.vz = 5.5; // Topu havalandır
+                ball.spin = 0;
+                playSound('panenka');
+            } else if (isCurve) {
+                ball.vx = Math.cos(angle) * 8.8;
+                ball.vy = Math.sin(angle) * 8.8;
+                // Oyuncunun hareket yönüne göre falso ver
+                ball.spin = (player.lastDirY !== 0 ? -player.lastDirY : (playerNum === 1 ? 1 : -1)) * 0.22;
+                playSound('hard');
+            } else if (isHard) {
+                ball.vx = Math.cos(angle) * 12.2;
+                ball.vy = Math.sin(angle) * 12.2;
+                ball.spin = 0;
+                shakeTimer = 5;
+                playSound('hard');
+            } else {
+                ball.vx = Math.cos(angle) * 6.4;
+                ball.vy = Math.sin(angle) * 6.4;
+                ball.spin = 0;
+                playSound('kick');
+            }
+
+            ball.x = player.x + Math.cos(angle) * (ball.radius + player.radius + 1);
+            ball.y = player.y + Math.sin(angle) * (ball.radius + player.radius + 1);
+
+            // Duran top kullanıldıysa oyunu normale döndür
+            if (setPieceMode === 'foul') setPieceMode = null;
+            if (setPieceMode === 'penalty') penaltyShotTaken = true;
+        }
+    }
+
+    function checkPlayerCollision() {
+        let dx = p2.x - p1.x;
+        let dy = p2.y - p1.y;
+        let dist = Math.hypot(dx, dy);
+        let minDist = p1.radius + p2.radius;
+
+        if (dist < minDist) {
+            // Kayma sırasında topa dokunmadan rakibe çarparsa FAUL!
+            if (!setPieceMode) {
+                if (p1.slideTimer > 0 && !p1.touchedBallInSlide) {
+                    triggerFoul(1, p2.x, p2.y);
+                    return;
+                }
+                if (p2.slideTimer > 0 && !p2.touchedBallInSlide) {
+                    triggerFoul(2, p1.x, p1.y);
+                    return;
+                }
+            }
+
+            // Normal çarpışma itmesi
+            let angle = Math.atan2(dy, dx);
+            let overlap = (minDist - dist) / 2;
+            p1.x -= Math.cos(angle) * overlap;
+            p1.y -= Math.sin(angle) * overlap;
+            p2.x += Math.cos(angle) * overlap;
+            p2.y += Math.sin(angle) * overlap;
+        }
+    }
+
+    function triggerFoul(playerNum, x, y) {
+        if (setPieceMode) return;
+        foulerNum = playerNum;
+        foulX = x;
+        foulY = y;
+        resetPositions();
+    }
+
+    function resetBallAndPlayers() {
+        ball.x = canvas.width / 2;
+        ball.y = canvas.height / 2;
+        ball.vx = 0;
+        ball.vy = 0;
+        ball.spin = 0;
+        ball.z = 0;
+        ball.vz = 0;
+        p1.reset();
+        p2.reset();
+        p2.lastDirX = -1;
+        setPieceMode = null;
+        penaltyShotTaken = false;
+    }
+
+    function resetGame() {
+        score1 = 0;
+        score2 = 0;
+        timeLeft = 120;
+        gameOver = false;
+        particles = [];
+        setPieceMode = null;
+        penaltyShotTaken = false;
+        foulerNum = null;
+        document.getElementById("score1").innerText = "0";
+        document.getElementById("score2").innerText = "0";
+        document.getElementById("timer").innerText = "02:00";
+        showBanner("", "#fbc531", 0);
+        resetBallAndPlayers();
+    }
+
+    function scoreGoal(team) {
+        if (team === 1) {
+            score1++;
+            document.getElementById("score1").innerText = String(score1);
+            showBanner("GOOOL! MAVİ", "#00a8ff", 90);
+        } else {
+            score2++;
+            document.getElementById("score2").innerText = String(score2);
+            showBanner("GOOOL! SARI", "#fbc531", 90);
+        }
+        playSound("goal");
+        spawnConfetti(canvas.width / 2, canvas.height / 2);
+        resetBallAndPlayers();
+    }
+
+    function update() {
+        if (bannerTimer > 0) bannerTimer--;
+        if (shakeTimer > 0) shakeTimer--;
+
+        particles.forEach((p, idx) => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.98;
+            p.vy *= 0.98;
+            p.life--;
+            if (p.life <= 0) particles.splice(idx, 1);
+        });
+
+        if (gameOver) return;
+
+        handlePlayerMovement(p1, keys["w"], keys["s"], keys["a"], keys["d"], keys["ShiftLeft"], keys["f"], 1);
+
+        if (isAI) {
+            if (setPieceMode === "penalty" && !penaltyShotTaken && setPieceTaker === 1) {
+                if (p2.y < ball.y - 8) p2.y += 3.2;
+                if (p2.y > ball.y + 8) p2.y -= 3.2;
+                p2.setPosition(p2.x, p2.y);
+            } else if (!setPieceMode || setPieceTaker === 2) {
+                const targetY = ball.y;
+                const targetX = ball.x > canvas.width / 2 - 100 ? ball.x + 14 : canvas.width - 170;
+                const aiUp = p2.y > targetY + 6;
+                const aiDown = p2.y < targetY - 6;
+                const aiLeft = p2.x > targetX + 6 && p2.x > canvas.width / 2 - 50;
+                const aiRight = p2.x < targetX - 6;
+                const aiSprint = Math.hypot(ball.x - p2.x, ball.y - p2.y) > 180 && p2.stamina > 40;
+                handlePlayerMovement(p2, aiUp, aiDown, aiLeft, aiRight, aiSprint, false, 2);
+            }
+        } else {
+            handlePlayerMovement(
+                p2,
+                keys["ArrowUp"], keys["ArrowDown"], keys["ArrowLeft"], keys["ArrowRight"],
+                keys["ShiftRight"] || keys["Numpad0"], keys["k"], 2
+            );
+        }
+
+        checkPlayerCollision();
+        checkBallCollision(p1, 1);
+        checkBallCollision(p2, 2);
+
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+        ball.vx *= ball.friction;
+        ball.vy *= ball.friction;
+
+        if (ball.z > 0 || ball.vz > 0) {
+            ball.z += ball.vz;
+            ball.vz -= 0.35;
+            if (ball.z < 0) {
+                ball.z = 0;
+                ball.vz = 0;
+            }
+        }
+
+        if (Math.abs(ball.spin) > 0.05) ball.vy += ball.spin;
+
+        if (ball.y - ball.radius < fieldTop) {
+            ball.y = fieldTop + ball.radius;
+            ball.vy *= -0.75;
+        } else if (ball.y + ball.radius > fieldBottom) {
+            ball.y = fieldBottom - ball.radius;
+            ball.vy *= -0.75;
+        }
+
+        const goalTop = canvas.height / 2 - goalHeight / 2;
+        const goalBottom = canvas.height / 2 + goalHeight / 2;
+        const inGoal = ball.y > goalTop && ball.y < goalBottom;
+
+        if (inGoal && ball.x - ball.radius < 0) scoreGoal(2);
+        else if (inGoal && ball.x + ball.radius > canvas.width) scoreGoal(1);
+        else if (ball.x - ball.radius < 0) {
+            ball.x = ball.radius;
+            ball.vx *= -0.75;
+        } else if (ball.x + ball.radius > canvas.width) {
+            ball.x = canvas.width - ball.radius;
+            ball.vx *= -0.75;
+        }
+    }
+
+    function drawPlayer(player, label) {
+        ctx.save();
+        ctx.translate(player.x, player.y);
+
+        if (player.slideTimer > 0) ctx.rotate(player.facing);
+
+        ctx.fillStyle = "rgba(0,0,0,0.25)";
+        ctx.beginPath();
+        ctx.ellipse(0, player.radius + 7, 18, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = player.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 15px Segoe UI";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, 0, 0);
+
+        ctx.strokeStyle = "rgba(0,0,0,0.45)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-18, -player.radius - 9);
+        ctx.lineTo(18, -player.radius - 9);
+        ctx.stroke();
+
+        ctx.strokeStyle = player.stamina > 25 ? "#4cd137" : "#e84118";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-18, -player.radius - 9);
+        ctx.lineTo(-18 + 36 * (player.stamina / player.maxStamina), -player.radius - 9);
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    function draw() {
+        ctx.save();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        if (shakeTimer > 0) {
+            ctx.translate((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5);
+        }
+
+        const grassGradient = ctx.createLinearGradient(0, fieldTop, 0, fieldBottom);
+        grassGradient.addColorStop(0, "#228b22");
+        grassGradient.addColorStop(0.5, "#2ecc71");
+        grassGradient.addColorStop(1, "#228b22");
+        ctx.fillStyle = grassGradient;
+        ctx.fillRect(0, fieldTop, canvas.width, fieldBottom - fieldTop);
+
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(0, 0, canvas.width, fieldTop);
+        ctx.fillRect(0, fieldBottom, canvas.width, canvas.height - fieldBottom);
+
+        crowd.forEach(person => {
+            ctx.fillStyle = person.color;
+            ctx.beginPath();
+            ctx.arc(person.x, person.baseY, 4, 0, Math.PI * 2);
+            ctx.fill();
+        });
+
+        ctx.strokeStyle = "rgba(255,255,255,0.85)";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(0, fieldTop, canvas.width, fieldBottom - fieldTop);
+
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, fieldTop);
+        ctx.lineTo(canvas.width / 2, fieldBottom);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(canvas.width / 2, canvas.height / 2, 65, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const penTop = canvas.height / 2 - penBoxH / 2;
+        ctx.strokeRect(0, penTop, penBoxW, penBoxH);
+        ctx.strokeRect(canvas.width - penBoxW, penTop, penBoxW, penBoxH);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(105, canvas.height / 2, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(canvas.width - 105, canvas.height / 2, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        const goalTop = canvas.height / 2 - goalHeight / 2;
+        ctx.fillStyle = "rgba(255,255,255,0.25)";
+        ctx.fillRect(0, goalTop, goalWidth, goalHeight);
+        ctx.fillRect(canvas.width - goalWidth, goalTop, goalWidth, goalHeight);
+        ctx.strokeStyle = "#ffffff";
+        ctx.strokeRect(0, goalTop, goalWidth, goalHeight);
+        ctx.strokeRect(canvas.width - goalWidth, goalTop, goalWidth, goalHeight);
+
+        drawPlayer(p1, "1");
+        drawPlayer(p2, "2");
+
+        ctx.fillStyle = "rgba(0,0,0,0.35)";
+        ctx.beginPath();
+        ctx.ellipse(ball.x, ball.y + ball.z * 0.4 + 4, ball.radius, ball.radius * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const visualRadius = ball.radius + ball.z * 0.35;
+        ctx.fillStyle = Math.abs(ball.spin) > 0.05 ? "#ff9ff3" : ball.color;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y - ball.z * 0.5, visualRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#2f3640";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        particles.forEach(p => {
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, p.size, p.size);
+        });
+
+        if (bannerTimer > 0) {
+            ctx.fillStyle = "rgba(0,0,0,0.65)";
+            ctx.fillRect(0, canvas.height / 2 - 42, canvas.width, 84);
+            ctx.fillStyle = bannerColor;
+            ctx.font = "bold 48px Segoe UI";
+            ctx.textAlign = "center";
+            ctx.fillText(bannerText, canvas.width / 2, canvas.height / 2 + 16);
+        }
+
+        if (gameOver) {
+            ctx.fillStyle = "rgba(0,0,0,0.78)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 46px Segoe UI";
+            ctx.textAlign = "center";
+            const message = score1 > score2
+                ? "MAVİ TAKIM KAZANDI!"
+                : (score2 > score1 ? "SARI TAKIM KAZANDI!" : "BERABERE!");
+            ctx.fillText(message, canvas.width / 2, canvas.height / 2 - 10);
+            ctx.font = "20px Segoe UI";
+            ctx.fillText("Tekrar oynamak için R tuşuna basın", canvas.width / 2, canvas.height / 2 + 35);
+        }
+
+        ctx.restore();
+    }
+
+    function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+    }
+    loop();
+</script>
+</body>
+</html>
